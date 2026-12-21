@@ -127,18 +127,3 @@ Conectado ao repositório 'Servidor B' em 127.0.0.1:2099.
 
 O menu aceita vírgula ou ponto decimal. Uma conexão indisponível mostra erro e permite tentar outro servidor sem reiniciar.
 
-## Computadores diferentes na mesma rede
-
-1. Descubra o IPv4 de cada computador servidor (`ipconfig` no Windows ou `ip addr` no Linux). Use esse IP no argumento `ip-anunciado`, por exemplo `192.168.1.20`; **não use `127.0.0.1` para acesso de outro computador**.
-2. No firewall de cada servidor, permita conexões TCP de entrada nas portas do Registry **e** do objeto remoto. Exemplo: 1099/1100 no primeiro e 2099/2100 no segundo. Use portas diferentes se os servidores estiverem na mesma máquina.
-3. Compile o projeto com o mesmo contrato compartilhado no cliente e nos servidores. Inicie os servidores com seus IPs reais e conecte o cliente ao IP e à porta do Registry de cada um.
-
-O servidor define `java.rmi.server.hostname` **antes** de exportar o objeto e rejeita endereços curinga como `0.0.0.0` e `::`. Assim, o stub entregue pelo Registry contém o IP anunciado. O Registry serve para a descoberta inicial; a execução usa a porta do objeto remoto. Ambos os endereços precisam ser alcançáveis. A comunicação entre computadores diferentes requer uma verificação na rede de apresentação; os testes automáticos cobrem apenas comunicação local. Para a demonstração, execute os processos em uma rede confiável.
-
-## Roteiro sugerido para 7 minutos
-
-1. **1 min:** objetivo, processos separados e diagrama da arquitetura em `docs/relatorio.md`.
-2. **1 min:** interface `Remote`, `RemoteException`, Registry e metadados serializáveis.
-3. **3 min:** iniciar dois servidores, listar métodos, executar contas e trocar de servidor.
-4. **1 min:** mostrar erros de divisão por zero e servidor indisponível.
-5. **1 min:** executar testes e concluir com a diferença entre chamada local e remota.
