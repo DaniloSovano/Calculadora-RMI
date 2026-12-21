@@ -73,10 +73,13 @@ public final class TesteCalculadora {
         try {
             RepositorioRemoto a = aguardarServidor(portasA[0], servidorA);
             RepositorioRemoto b = aguardarServidor(portasB[0], servidorB);
+            verificar(!(a instanceof RepositorioImpl) && !(b instanceof RepositorioImpl),
+                    "referências obtidas do Registry são stubs, não implementações locais");
             verificar(a.getNome().equals("Servidor A"), "nome remoto A");
             verificar(b.getNome().equals("Servidor B"), "nome remoto B");
             verificar(a.getQuantidadeMetodos() == 12 && b.getQuantidadeMetodos() == 12, "catálogos remotos");
             verificar(a.listarMetodos().length == 12 && b.listarMetodos().length == 12, "listas remotas");
+            testarMetodosExplicitosRemotos(a, b);
             igual(5, a.executar("1", new double[] { 2, 3 }), "chamada remota A");
             igual(9, b.executar("11", new double[] { 4, 9 }), "chamada remota B");
             try {
@@ -96,11 +99,53 @@ public final class TesteCalculadora {
             } catch (RemoteException esperado) {
                 verificacoes++;
             }
+            try {
+                a.soma(2, 3);
+                throw new AssertionError("Chamada explícita ao servidor parado deveria falhar.");
+            } catch (RemoteException esperado) {
+                verificacoes++;
+            }
             igual(6, b.executar("3", new double[] { 2, 3 }), "segundo servidor continua disponível");
+            igual(6, b.multiplicacao(2, 3), "método explícito do segundo servidor continua disponível");
             testarClienteAposFalha(portasA[0], portasB[0]);
         } finally {
             encerrar(servidorA);
             encerrar(servidorB);
+        }
+    }
+
+    private static void testarMetodosExplicitosRemotos(RepositorioRemoto a, RepositorioRemoto b)
+            throws Exception {
+        igual(8, a.soma(5, 3), "RMI soma");
+        igual(2, a.subtracao(5, 3), "RMI subtração");
+        igual(15, a.multiplicacao(5, 3), "RMI multiplicação");
+        igual(2.5, a.divisao(5, 2), "RMI divisão");
+        igual(8, a.potenciacao(2, 3), "RMI potenciação");
+        igual(4, a.raizQuadrada(16), "RMI raiz quadrada");
+        igual(50, b.porcentagem(200, 25), "RMI porcentagem");
+        igual(1, b.modulo(10, 3), "RMI módulo");
+        igual(7, b.valorAbsoluto(-7), "RMI valor absoluto");
+        igual(120, b.fatorial(5), "RMI fatorial");
+        igual(9, b.maximo(4, 9), "RMI máximo");
+        igual(4, b.minimo(4, 9), "RMI mínimo");
+
+        try {
+            a.divisao(1, 0);
+            throw new AssertionError("Divisão explícita por zero deveria falhar.");
+        } catch (OperacaoInvalidaException esperado) {
+            verificar(esperado.getMessage().contains("zero"), "erro remoto em divisão explícita");
+        }
+        try {
+            b.raizQuadrada(-1);
+            throw new AssertionError("Raiz explícita negativa deveria falhar.");
+        } catch (OperacaoInvalidaException esperado) {
+            verificacoes++;
+        }
+        try {
+            b.fatorial(1.5);
+            throw new AssertionError("Fatorial explícito fracionário deveria falhar.");
+        } catch (OperacaoInvalidaException esperado) {
+            verificacoes++;
         }
     }
 

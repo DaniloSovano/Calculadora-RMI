@@ -25,22 +25,24 @@ Os PDFs originais `descricao_projeto.pdf` e `pratica02.pdf` permanecem como mate
 
 ## Arquitetura e operações
 
-`RepositorioRemoto` é a interface RMI compartilhada. O servidor registra uma implementação no Registry. `MetodoInfo` é serializável e informa código, nome, descrição e parâmetros. O cliente pede essa lista ao servidor; não possui uma tabela fixa de operações. Ao executar, envia código e vetor de números ao objeto remoto. Os cálculos acontecem no processo servidor.
+`RepositorioRemoto` é a interface RMI compartilhada. Ela declara **12 métodos matemáticos remotos explícitos**, além das consultas ao repositório e do método genérico `executar(codigo, parametros)`. Todos declaram `RemoteException`; as operações também declaram `OperacaoInvalidaException`. O servidor registra uma implementação no Registry. `MetodoInfo` é serializável e informa código, nome, descrição e parâmetros.
 
-| Código | Operação | Parâmetros | Exemplo |
+O cliente de terminal pede o catálogo ao servidor; não possui uma tabela fixa de operações. Ao escolher um código, chama `executar` com os parâmetros informados. Outros clientes Java podem chamar diretamente `soma(a, b)`, `divisao(a, b)` etc. Os dois caminhos usam as mesmas validações e contas no processo servidor.
+
+| Código | Método remoto | Parâmetros | Exemplo |
 | --- | --- | --- | --- |
-| 1 | Soma | a, b | 5 + 3 = 8 |
-| 2 | Subtração | a, b | 5 − 3 = 2 |
-| 3 | Multiplicação | a, b | 5 × 3 = 15 |
-| 4 | Divisão | dividendo, divisor | 5 / 2 = 2,5 |
-| 5 | Potenciação | base, expoente | 2³ = 8 |
-| 6 | Raiz quadrada | valor | √16 = 4 |
-| 7 | Porcentagem | valor, taxa (%) | 25% de 200 = 50 |
-| 8 | Módulo | dividendo, divisor | 10 % 3 = 1 |
-| 9 | Valor absoluto | valor | |-7| = 7 |
-| 10 | Fatorial | inteiro de 0 a 170 | 5! = 120 |
-| 11 | Máximo | a, b | max(4, 9) = 9 |
-| 12 | Mínimo | a, b | min(4, 9) = 4 |
+| 1 | `soma` | a, b | 5 + 3 = 8 |
+| 2 | `subtracao` | a, b | 5 − 3 = 2 |
+| 3 | `multiplicacao` | a, b | 5 × 3 = 15 |
+| 4 | `divisao` | dividendo, divisor | 5 / 2 = 2,5 |
+| 5 | `potenciacao` | base, expoente | 2³ = 8 |
+| 6 | `raizQuadrada` | valor | √16 = 4 |
+| 7 | `porcentagem` | valor, taxa (%) | 25% de 200 = 50 |
+| 8 | `modulo` | dividendo, divisor | 10 % 3 = 1 |
+| 9 | `valorAbsoluto` | valor | |-7| = 7 |
+| 10 | `fatorial` | inteiro de 0 a 170 | 5! = 120 |
+| 11 | `maximo` | a, b | max(4, 9) = 9 |
+| 12 | `minimo` | a, b | min(4, 9) = 4 |
 
 O servidor rejeita código desconhecido, quantidade incorreta de parâmetros, números não finitos, divisão ou módulo por zero, raiz de negativo, fatorial fora do domínio e resultado não finito. A exceção de operação inválida é transmitida ao cliente via RMI. O limite 170 para o fatorial evita `Infinity` em `double`.
 
@@ -70,7 +72,15 @@ bash scripts/compilar.sh
 bash scripts/testar.sh
 ```
 
-Os testes conferem as 12 operações, metadados e entradas inválidas. Também iniciam dois servidores Java em processos separados, executam chamadas RMI reais, dirigem o menu do cliente para trocar de servidor e verificam que o segundo continua disponível após o primeiro parar. As portas de teste são escolhidas automaticamente.
+Os testes conferem as 12 operações, metadados e entradas inválidas. Também iniciam dois servidores Java em processos separados e obtêm seus stubs pelo RMI Registry. Invocam **cada um dos 12 métodos explícitos via RMI**, verificam exceções remotas, dirigem o menu do cliente para trocar de servidor e confirmam que o segundo continua disponível após o primeiro parar. As portas de teste são escolhidas automaticamente. Em 21/12/2026, a suíte passou com **87 verificações** no Windows usando JDK 17.0.21.1; o teste de integração usou o endereço local `127.0.0.1`.
+
+Exemplo de chamada direta por outro cliente Java, após obter o stub do Registry:
+
+```java
+RepositorioRemoto repo = (RepositorioRemoto) LocateRegistry.getRegistry("127.0.0.1", 1099)
+        .lookup("Servidor A");
+double resultado = repo.divisao(10, 2); // chamada RMI ao método explícito
+```
 
 ## Iniciar dois servidores e um cliente
 
@@ -123,7 +133,7 @@ O menu aceita vírgula ou ponto decimal. Uma conexão indisponível mostra erro 
 2. No firewall de cada servidor, permita conexões TCP de entrada nas portas do Registry **e** do objeto remoto. Exemplo: 1099/1100 no primeiro e 2099/2100 no segundo. Use portas diferentes se os servidores estiverem na mesma máquina.
 3. Compile o projeto com o mesmo contrato compartilhado no cliente e nos servidores. Inicie os servidores com seus IPs reais e conecte o cliente ao IP e à porta do Registry de cada um.
 
-O servidor define `java.rmi.server.hostname` **antes** de exportar o objeto. Assim, o stub entregue pelo Registry contém o IP anunciado. O Registry serve para a descoberta inicial; a execução usa a porta do objeto remoto. Ambos os endereços precisam ser alcançáveis. Para a demonstração, execute os processos em uma rede confiável.
+O servidor define `java.rmi.server.hostname` **antes** de exportar o objeto e rejeita endereços curinga como `0.0.0.0` e `::`. Assim, o stub entregue pelo Registry contém o IP anunciado. O Registry serve para a descoberta inicial; a execução usa a porta do objeto remoto. Ambos os endereços precisam ser alcançáveis. A comunicação entre computadores diferentes requer uma verificação na rede de apresentação; os testes automáticos cobrem apenas comunicação local. Para a demonstração, execute os processos em uma rede confiável.
 
 ## Roteiro sugerido para 7 minutos
 

@@ -18,10 +18,11 @@ public final class ServidorCalculadora {
         try {
             String nome = args[0].trim();
             if (nome.isEmpty()) throw new IllegalArgumentException("Nome vazio.");
-            String ip = InetAddress.getByName(args[1]).getHostAddress();
-            if (ip.equals("0.0.0.0") || ip.equals("::")) {
+            InetAddress endereco = InetAddress.getByName(args[1]);
+            if (endereco.isAnyLocalAddress()) {
                 throw new IllegalArgumentException("Informe um IP alcançável, não o endereço curinga.");
             }
+            String ip = endereco.getHostAddress();
             int portaRegistry = porta(args[2]);
             int portaObjeto = args.length == 4 ? porta(args[3]) : portaRegistry + 1;
             if (portaObjeto > 65535 || portaRegistry == portaObjeto) {
